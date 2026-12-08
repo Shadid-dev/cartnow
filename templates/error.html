@@ -1,0 +1,10 @@
+{% extends "base.html" %}
+{% block title %}Something went wrong{% endblock %}
+{% block content %}
+<div class="panel confirm">
+  <h1>Sorry, something went wrong.</h1>
+  <p class="muted">Our team has been notified. Please try again in a few minutes.</p>
+  <p class="small muted">Reference: {{ signal_id }}</p>
+  <a class="btn" href="{{ url_for('shop') }}">Back to the shop</a>
+</div>
+{% endblock %}
