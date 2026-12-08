@@ -1,0 +1,29 @@
+{% extends "base.html" %}
+{% block title %}Shop{% endblock %}
+{% block content %}
+<section class="hero">
+  <div>
+    <p class="eyebrow">Winter collection</p>
+    <h1>Gear for people who keep things running.</h1>
+    <p class="muted">Small batch goods, shipped from Montreal in two business days.</p>
+  </div>
+</section>
+<h2 class="section-title">All products</h2>
+<div class="grid">
+  {% for pid, p in products.items() %}
+  <article class="product">
+    <div class="product-art" style="background: {{ p.tone }}">{{ p.emoji }}</div>
+    <div class="product-body">
+      <div class="product-head"><h3>{{ p.name }}</h3><span class="price">{{ p.price | money }}</span></div>
+      <p class="muted small">{{ p.blurb }}</p>
+      <form method="post" action="{{ url_for('cart_add') }}" class="add-form">
+        <input type="hidden" name="product" value="{{ pid }}">
+        <input type="hidden" name="next" value="{{ url_for('shop') }}">
+        <input type="number" name="quantity" value="1" min="1" aria-label="Quantity">
+        <button class="btn">Add to cart</button>
+      </form>
+    </div>
+  </article>
+  {% endfor %}
+</div>
+{% endblock %}

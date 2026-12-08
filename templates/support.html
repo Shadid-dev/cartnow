@@ -1,0 +1,21 @@
+{% extends "base.html" %}
+{% block title %}Help{% endblock %}
+{% block content %}
+<h1 class="page-title">How can we help?</h1>
+{% if sent %}
+<div class="panel confirm">
+  <div class="check">✓</div>
+  <h2>Message received</h2>
+  <p class="muted">Ticket <b>{{ sent.ticket }}</b>. Our team usually replies within one business day.</p>
+  <a class="btn" href="{{ url_for('shop') }}">Back to the shop</a>
+</div>
+{% else %}
+<form method="post" class="panel narrow">
+  <label>Your name<input name="name" required></label>
+  <label>Email<input type="email" name="email" required></label>
+  <label>Order number (optional)<input name="order_id" value="{{ request.args.get('order', '') }}" placeholder="CN-XXXXXX"></label>
+  <label>What happened?<textarea name="message" rows="5" required placeholder="Tell us what went wrong"></textarea></label>
+  <button class="btn">Send message</button>
+</form>
+{% endif %}
+{% endblock %}

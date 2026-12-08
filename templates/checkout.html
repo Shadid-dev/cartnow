@@ -1,0 +1,33 @@
+{% extends "base.html" %}
+{% block title %}Checkout{% endblock %}
+{% block content %}
+<h1 class="page-title">Checkout</h1>
+<form method="post" action="{{ url_for('checkout') }}" class="two-col">
+  <div class="panel">
+    <h2>Contact and shipping</h2>
+    <label>Full name<input name="name" value="{{ form.get('name', '') }}" required></label>
+    <label>Email<input type="email" name="email" value="{{ form.get('email', '') }}" required></label>
+    <label>Address<input name="address" value="{{ form.get('address', '') }}" placeholder="1455 De Maisonneuve Blvd W"></label>
+    <div class="inline">
+      <label>City<input name="city" value="{{ form.get('city', 'Montreal') }}"></label>
+      <label>Postal code<input name="postal" value="{{ form.get('postal', '') }}" placeholder="H3G 1M8"></label>
+    </div>
+    <p class="muted small">Demo store: no payment is taken and nothing is shipped.</p>
+  </div>
+  <aside class="panel summary">
+    <h2>Order summary</h2>
+    {% for l in lines %}
+    <div class="row"><span>{{ l.qty }} × {{ l.name }}</span><span>{{ l.line | money }}</span></div>
+    {% endfor %}
+    <div class="code-row">
+      <input name="code" value="{{ code }}" placeholder="Discount code" aria-label="Discount code">
+      <button class="btn btn-ghost" name="action" value="apply" formnovalidate>Apply</button>
+    </div>
+    {% if code and not totals.percent %}<p class="error small">That code is not valid.</p>{% endif %}
+    <div class="row"><span>Subtotal</span><span>{{ totals.subtotal | money }}</span></div>
+    {% if totals.percent %}<div class="row good"><span>Discount ({{ totals.percent }}%)</span><span>−{{ totals.discount | money }}</span></div>{% endif %}
+    <div class="row total"><span>Total</span><span>{{ totals.total | money }}</span></div>
+    <button class="btn btn-block" name="action" value="place">Place order</button>
+  </aside>
+</form>
+{% endblock %}

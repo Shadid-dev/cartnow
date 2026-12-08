@@ -1,0 +1,16 @@
+{% extends "base.html" %}
+{% block title %}Order {{ order.id }}{% endblock %}
+{% block content %}
+<div class="panel confirm">
+  <div class="check">✓</div>
+  <h1>Thanks{% if order.name %}, {{ order.name.split()[0] }}{% endif %}! Your order is placed.</h1>
+  <p class="muted">Order <b>{{ order.id }}</b> · {{ order.placed_at }}{% if order.email %} · receipt sent to {{ order.email }}{% endif %}</p>
+  {% for l in order.lines %}
+  <div class="row"><span>{{ l.qty }} × {{ l.name }}</span><span>{{ l.line | money }}</span></div>
+  {% endfor %}
+  {% if order.totals.percent %}<div class="row good"><span>Discount ({{ order.totals.percent }}%)</span><span>−{{ order.totals.discount | money }}</span></div>{% endif %}
+  <div class="row total"><span>Total charged</span><span>{{ order.totals.total | money }}</span></div>
+  <p class="small">Problem with this order? <a href="{{ url_for('support') }}?order={{ order.id }}">Contact support</a></p>
+  <a class="btn" href="{{ url_for('shop') }}">Continue shopping</a>
+</div>
+{% endblock %}

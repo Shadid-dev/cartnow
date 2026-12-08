@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}CartNow{% endblock %} · CartNow</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+  <div class="promo">Free shipping over $50 · New customers save 10% with <b>WELCOME10</b></div>
+  <header class="site-header">
+    <div class="wrap header-row">
+      <a class="logo" href="{{ url_for('shop') }}"><span class="logo-mark">C</span>CartNow</a>
+      <nav>
+        <a href="{{ url_for('shop') }}">Shop</a>
+        <a href="{{ url_for('support') }}">Help</a>
+        <a class="cart-link" href="{{ url_for('cart') }}">Cart{% if cart_count %}<span class="badge">{{ cart_count }}</span>{% endif %}</a>
+      </nav>
+    </div>
+  </header>
+  <main class="wrap">{% block content %}{% endblock %}</main>
+  <footer class="site-footer">
+    <div class="wrap footer-row">
+      <span>© 2026 CartNow, a demo store for the ThreadLine project</span>
+      <span><a href="{{ url_for('support') }}">Contact support</a> · Returns within 30 days</span>
+    </div>
+  </footer>
+</body>
+</html>

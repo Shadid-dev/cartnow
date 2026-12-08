@@ -1,0 +1,32 @@
+{% extends "base.html" %}
+{% block title %}Your cart{% endblock %}
+{% block content %}
+<h1 class="page-title">Your cart</h1>
+{% if not lines %}
+  <div class="empty"><p>Your cart is empty.</p><a class="btn" href="{{ url_for('shop') }}">Continue shopping</a></div>
+{% else %}
+<div class="two-col">
+  <div class="panel">
+    {% for l in lines %}
+    <div class="line">
+      <div class="thumb" style="background: {{ l.tone }}">{{ l.emoji }}</div>
+      <div class="line-info"><b>{{ l.name }}</b><span class="muted small">{{ l.price | money }} each</span></div>
+      <form method="post" action="{{ url_for('cart_update') }}" class="qty-form">
+        <input type="hidden" name="product" value="{{ l.id }}">
+        <input type="number" name="quantity" value="{{ l.qty }}" min="0" aria-label="Quantity">
+        <button class="btn btn-ghost">Update</button>
+      </form>
+      <span class="line-total">{{ l.line | money }}</span>
+    </div>
+    {% endfor %}
+    <p class="muted small">Set a quantity to 0 to remove an item.</p>
+  </div>
+  <aside class="panel summary">
+    <h2>Summary</h2>
+    <div class="row"><span>Subtotal</span><span>{{ totals.subtotal | money }}</span></div>
+    <div class="row"><span>Shipping</span><span>{% if totals.subtotal >= 5000 %}Free{% else %}Calculated at checkout{% endif %}</span></div>
+    <a class="btn btn-block" href="{{ url_for('checkout') }}">Go to checkout</a>
+  </aside>
+</div>
+{% endif %}
+{% endblock %}
