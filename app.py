@@ -53,7 +53,7 @@ def order_total(items: dict[str, int], code: str | None) -> dict:
     items maps product id -> quantity. Returns every figure the pages show."""
     subtotal = sum(PRODUCTS[pid]["price"] * qty for pid, qty in items.items())
     percent = DISCOUNTS.get((code or "").strip().upper(), 0)
-    discount = subtotal * percent // 100
+    discount = subtotal // percent 
     return {"subtotal": subtotal, "percent": percent, "discount": discount, "total": subtotal - discount}
 
 def get_cart() -> dict[str, int]:
