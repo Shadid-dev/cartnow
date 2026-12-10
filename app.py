@@ -9,12 +9,15 @@ from __future__ import annotations
 import json
 import os
 import secrets
+import threading
+import time
 import urllib.request
 from datetime import datetime
 
 from flask import Flask, abort, redirect, render_template, request, session, url_for
 from werkzeug.exceptions import HTTPException
 app = Flask(__name__)
+app.logger.setLevel("INFO")
 # The cart lives in a signed browser cookie; this key signs it. Set SECRET_KEY on Render.
 app.secret_key = os.getenv("SECRET_KEY", "dev-only-not-secret")
 
@@ -146,6 +149,20 @@ def health():
     return {"status": "ok", "app": "cartnow"}
 THREADLINE_URL = os.getenv("THREADLINE_URL")   # e.g. http://127.0.0.1:8000 ; unset = don't report
 
+def send_to_threadline(signal):
+    """Runs in the background, so the customer never waits. Retries while ThreadLine wakes up."""
+    body = json.dumps(signal).encode()
+    for attempt in range(1, 4):
+        try:
+            req = urllib.request.Request(f"{THREADLINE_URL}/signals", data=body,
+                                         headers={"Content-Type": "application/json"}, method="POST")
+            urllib.request.urlopen(req, timeout=60)
+            app.logger.info("ThreadLine received %s (attempt %d)", signal["signal_id"], attempt)
+            return
+        except Exception as send_error:
+            app.logger.warning("Attempt %d to report %s failed: %s", attempt, signal["signal_id"], send_error)
+            time.sleep(5)
+
 
 @app.errorhandler(Exception)
 def report_crash(exc):
@@ -160,11 +177,9 @@ def report_crash(exc):
         "content": f"500 on {request.path}: {type(exc).__name__}: {exc}",
     }
     if THREADLINE_URL:
-        try:
-            req = urllib.request.Request(f"{THREADLINE_URL}/signals", data=json.dumps(signal).encode(),
-                                         headers={"Content-Type": "application/json"}, method="POST")
-            urllib.request.urlopen(req, timeout=3)
-        except Exception as send_error:       # never let reporting break the error page
-            app.logger.warning("Could not report to ThreadLine: %s", send_error)
+        thread = threading.Thread(target=send_to_threadline, args=(signal,), daemon=True)
+        thread.start()
+    else:
+        app.logger.info("ThreadLine URL not set, skipping crash report")
     app.logger.error("Checkout crash reported as %s", signal["signal_id"])
     return render_template("error.html", signal_id=signal["signal_id"]), 500
