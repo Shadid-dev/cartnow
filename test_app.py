@@ -43,6 +43,12 @@ class PageTests(unittest.TestCase):
         self.assertIn(b"$40.50", page.data)
         self.assertEqual(self.client.get("/cart").status_code, 200)   # cart was emptied
 
+    def test_support_references_are_unique_and_never_restart_at_one(self):
+        refs = {cartnow.support_reference() for _ in range(50)}
+        self.assertEqual(len(refs), 50)
+        for ref in refs:
+            self.assertRegex(ref, r"^SUP-\d{4}-[0-9A-F]{4}$")
+
     def test_support_form_gives_a_ticket(self):
         with mock.patch.dict(os.environ, {}, clear=True):      # no Jira set up: the local number is shown
             page = self.client.post("/support", data={"name": "A", "email": "a@example.com", "message": "help"})

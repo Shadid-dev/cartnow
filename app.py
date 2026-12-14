@@ -207,12 +207,22 @@ def post_support_to_slack(text: str) -> None:
         app.logger.warning("Could not post the help request to Slack: %s", failure)
 
 
+def support_reference() -> str:
+    """A reference no other help request has, even after a restart: SUP-<month><day>-<4 random hex>.
+    (A running count started again at SUP-001 whenever Render restarted the shop.)"""
+    used = {m["ticket"] for m in SUPPORT_MESSAGES}
+    while True:
+        ref = f"SUP-{datetime.now():%m%d}-{secrets.token_hex(2).upper()}"
+        if ref not in used:
+            return ref
+
+
 @app.route("/support", methods=["GET", "POST"])
 def support():
     sent = None
     if request.method == "POST":
         topic = request.form.get("topic", "other")
-        sent = {"ticket": f"SUP-{len(SUPPORT_MESSAGES) + 1:03}", "name": request.form.get("name", "").strip(),
+        sent = {"ticket": support_reference(), "name": request.form.get("name", "").strip(),
                 "email": request.form.get("email", "").strip(), "order_id": request.form.get("order_id", "").strip(),
                 "topic": topic if topic in SUPPORT_TOPICS else "other",
                 "reference": request.form.get("reference", "").strip()[:40],
