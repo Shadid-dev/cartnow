@@ -140,6 +140,12 @@ def order(order_id):
     return render_template("order.html", order=ORDERS[order_id])
 
 
+def setting(name: str) -> str:
+    """A server setting with spaces and line breaks removed: a value pasted with a trailing space
+    or newline would otherwise make Jira reject the token without a clear reason."""
+    return os.getenv(name, "").strip()
+
+
 def jira_description(lines: list[str]) -> dict:
     """Jira Cloud's REST API v3 wants rich text as a document tree (Atlassian Document Format)."""
     return {"type": "doc", "version": 1,
@@ -153,13 +159,14 @@ def create_jira_ticket(sent: dict) -> str | None:
     The customer's email stays in CartNow: the ticket carries the CartNow reference instead,
     so the address never reaches Jira, ThreadLine or Gemini.
     """
-    base = os.getenv("JIRA_BASE_URL", "").rstrip("/")
-    email, token = os.getenv("JIRA_EMAIL", ""), os.getenv("JIRA_API_TOKEN", "")
+    base = setting("JIRA_BASE_URL").rstrip("/")
+    email, token = setting("JIRA_EMAIL"), setting("JIRA_API_TOKEN")
     if not (base and email and token):
+        app.logger.info("Jira is not set up (JIRA_BASE_URL, JIRA_EMAIL, JIRA_API_TOKEN); keeping %s in CartNow", sent["ticket"])
         return None
     labels = ["cartnow-support"] + ([TOPIC_SERVICE[sent["topic"]]] if sent["topic"] in TOPIC_SERVICE else [])
-    fields = {"project": {"key": os.getenv("JIRA_PROJECT_KEY", "KAN")},
-              "issuetype": {"name": os.getenv("JIRA_ISSUE_TYPE", "Task")},
+    fields = {"project": {"key": setting("JIRA_PROJECT_KEY") or "KAN"},
+              "issuetype": {"name": setting("JIRA_ISSUE_TYPE") or "Task"},
               "summary": f"{SUPPORT_TOPICS[sent['topic']]}: {sent['message'].splitlines()[0][:100]}",
               "description": jira_description([
                   f"Customer message: {sent['message']}",
@@ -189,7 +196,7 @@ def create_jira_ticket(sent: dict) -> str | None:
 
 def post_support_to_slack(text: str) -> None:
     """Tell #incidents through the CartNow Support app's incoming webhook. Runs in the background."""
-    url = os.getenv("SUPPORT_SLACK_WEBHOOK_URL", "")
+    url = setting("SUPPORT_SLACK_WEBHOOK_URL")
     if not url:
         return
     req = urllib.request.Request(url, data=json.dumps({"text": text}).encode(),

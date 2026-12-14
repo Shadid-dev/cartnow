@@ -1,4 +1,5 @@
 """Run from this folder:  python3 -m unittest test_app"""
+import base64
 import io
 import json
 import os
@@ -61,8 +62,8 @@ class FakeReply(io.BytesIO):
         return False
 
 
-JIRA_ENV = {"JIRA_BASE_URL": "https://example.atlassian.net/", "JIRA_EMAIL": "team@example.com",
-            "JIRA_API_TOKEN": "not-a-real-token", "SUPPORT_SLACK_WEBHOOK_URL": "https://hooks.example/T/B/X"}
+JIRA_ENV = {"JIRA_BASE_URL": "https://example.atlassian.net/ ", "JIRA_EMAIL": "team@example.com",   # stray space: trimmed
+            "JIRA_API_TOKEN": "not-a-real-token\n", "SUPPORT_SLACK_WEBHOOK_URL": "https://hooks.example/T/B/X"}
 
 
 class SupportToJiraAndSlackTests(unittest.TestCase):
@@ -97,7 +98,8 @@ class SupportToJiraAndSlackTests(unittest.TestCase):
         self.assertIn(b"KAN-7", page.data)
         jira, slack = self.calls
         self.assertEqual(jira.full_url, "https://example.atlassian.net/rest/api/3/issue")
-        self.assertTrue(jira.get_header("Authorization").startswith("Basic "))
+        self.assertEqual(jira.get_header("Authorization"),
+                         "Basic " + base64.b64encode(b"team@example.com:not-a-real-token").decode())   # no newline kept
         fields = json.loads(jira.data)["fields"]
         self.assertEqual(fields["project"], {"key": "KAN"})
         self.assertEqual(fields["summary"], "Paying or checkout: I cannot pay, the cart shows an error")
