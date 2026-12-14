@@ -29,9 +29,9 @@ main { min-height: 65vh; padding-bottom: 48px; }
 .product-head h3 { font-size:16px; margin:0; }
 .price { font-weight:600; }
 .add-form { display:flex; gap:8px; margin-top:auto; padding-top:10px; }
-input, textarea { font: inherit; border:1px solid var(--line); border-radius:8px; padding:9px 10px; background:#fff; width:100%; }
+input, textarea, select { font: inherit; border:1px solid var(--line); border-radius:8px; padding:9px 10px; background:#fff; width:100%; }
 input[type=number] { width: 64px; }
-input:focus, textarea:focus { outline: 2px solid #b9d3c9; border-color: var(--brand); }
+input:focus, textarea:focus, select:focus { outline: 2px solid #b9d3c9; border-color: var(--brand); }
 .btn { background: var(--brand); color: var(--brand-ink); border:0; border-radius:8px; padding:10px 16px; font: inherit; font-weight:600; cursor:pointer; text-decoration:none; display:inline-block; text-align:center; }
 .btn:hover { filter: brightness(1.08); }
 .btn-ghost { background:#fff; color:var(--ink); border:1px solid var(--line); font-weight:500; }
@@ -51,9 +51,9 @@ input:focus, textarea:focus { outline: 2px solid #b9d3c9; border-color: var(--br
 .error { color: var(--bad); margin: 4px 0; }
 .code-row { display:flex; gap:8px; margin: 12px 0; }
 label { display:block; font-size: 13px; color: var(--muted); margin-bottom: 12px; }
-label input, label textarea { margin-top: 4px; color: var(--ink); }
+label input, label textarea, label select { margin-top: 4px; color: var(--ink); }
 .inline { display:grid; grid-template-columns: 1fr 1fr; gap: 12px; }
-.narrow { max-width: 560px; }
+.narrow { max-width: 560px; margin-bottom: 32px; }
 .confirm { max-width: 620px; margin: 40px auto; text-align:center; }
 .confirm .row { text-align:left; }
 .check { width:52px; height:52px; border-radius:50%; background:#e3f1e6; color:var(--good); display:grid; place-items:center; font-size:26px; margin: 0 auto 10px; }

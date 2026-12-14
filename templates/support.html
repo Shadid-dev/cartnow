@@ -6,15 +6,26 @@
 <div class="panel confirm">
   <div class="check">✓</div>
   <h2>Message received</h2>
-  <p class="muted">Ticket <b>{{ sent.ticket }}</b>. Our team usually replies within one business day.</p>
+  <p class="muted">Ticket <b>{{ sent.jira or sent.ticket }}</b>. Our team usually replies within one business day.</p>
   <a class="btn" href="{{ url_for('shop') }}">Back to the shop</a>
 </div>
 {% else %}
 <form method="post" class="panel narrow">
   <label>Your name<input name="name" required></label>
   <label>Email<input type="email" name="email" required></label>
+  <label>What is it about?
+    <select name="topic">
+      {% for key, label in topics.items() %}
+      <option value="{{ key }}" {% if request.args.get('topic', 'checkout' if request.args.get('ref') else '') == key %}selected{% endif %}>{{ label }}</option>
+      {% endfor %}
+    </select>
+  </label>
   <label>Order number (optional)<input name="order_id" value="{{ request.args.get('order', '') }}" placeholder="CN-XXXXXX"></label>
   <label>What happened?<textarea name="message" rows="5" required placeholder="Tell us what went wrong"></textarea></label>
+  {% if request.args.get('ref') %}
+  <input type="hidden" name="reference" value="{{ request.args.get('ref') }}">
+  <p class="small muted">Error reference {{ request.args.get('ref') }} will be added to your message.</p>
+  {% endif %}
   <button class="btn">Send message</button>
 </form>
 {% endif %}

@@ -1,6 +1,12 @@
 """Run from this folder:  python3 -m unittest test_app"""
+import io
+import json
+import os
 import unittest
+import urllib.error
+from unittest import mock
 
+import app as cartnow
 from app import app, order_total
 
 
@@ -37,8 +43,83 @@ class PageTests(unittest.TestCase):
         self.assertEqual(self.client.get("/cart").status_code, 200)   # cart was emptied
 
     def test_support_form_gives_a_ticket(self):
-        page = self.client.post("/support", data={"name": "A", "email": "a@example.com", "message": "help"})
+        with mock.patch.dict(os.environ, {}, clear=True):      # no Jira set up: the local number is shown
+            page = self.client.post("/support", data={"name": "A", "email": "a@example.com", "message": "help"})
         self.assertIn(b"SUP-", page.data)
+
+    def test_error_page_links_to_support_with_the_reference(self):
+        page = self.client.get("/support?topic=checkout&ref=SIG-CN-1")
+        self.assertIn(b'value="SIG-CN-1"', page.data)
+        self.assertIn(b'value="checkout" selected', page.data)
+
+
+class FakeReply(io.BytesIO):
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *exc):
+        return False
+
+
+JIRA_ENV = {"JIRA_BASE_URL": "https://example.atlassian.net/", "JIRA_EMAIL": "team@example.com",
+            "JIRA_API_TOKEN": "not-a-real-token", "SUPPORT_SLACK_WEBHOOK_URL": "https://hooks.example/T/B/X"}
+
+
+class SupportToJiraAndSlackTests(unittest.TestCase):
+    """The Help form opens a Jira ticket and tells #incidents. Jira and Slack are faked here."""
+
+    def setUp(self):
+        self.client = app.test_client()
+        self.calls = []
+        run_now = lambda target, args=(), daemon=None: mock.Mock(start=lambda: target(*args))
+        patches = [mock.patch.dict(os.environ, JIRA_ENV, clear=True),
+                   mock.patch.object(cartnow.urllib.request, "urlopen", side_effect=self.fake_urlopen),
+                   mock.patch.object(cartnow.threading, "Thread", side_effect=run_now)]
+        for p in patches:
+            p.start()
+            self.addCleanup(p.stop)
+        self.jira_answers = [FakeReply(b'{"key": "KAN-7"}')]
+
+    def fake_urlopen(self, req, timeout=None):
+        self.calls.append(req)
+        answer = self.jira_answers.pop(0) if req.full_url.endswith("/rest/api/3/issue") else FakeReply(b"ok")
+        if isinstance(answer, Exception):
+            raise answer
+        return answer
+
+    def send(self):
+        return self.client.post("/support", data={"name": "Ana", "email": "ana@example.com", "topic": "checkout",
+                                                  "order_id": "CN-123456", "reference": "SIG-CN-1",
+                                                  "message": "I cannot pay, the cart shows an error"})
+
+    def test_ticket_goes_to_jira_with_the_service_label_and_to_slack(self):
+        page = self.send()
+        self.assertIn(b"KAN-7", page.data)
+        jira, slack = self.calls
+        self.assertEqual(jira.full_url, "https://example.atlassian.net/rest/api/3/issue")
+        self.assertTrue(jira.get_header("Authorization").startswith("Basic "))
+        fields = json.loads(jira.data)["fields"]
+        self.assertEqual(fields["project"], {"key": "KAN"})
+        self.assertEqual(fields["summary"], "Paying or checkout: I cannot pay, the cart shows an error")
+        self.assertEqual(fields["labels"], ["cartnow-support", "checkout"])
+        self.assertIn("SIG-CN-1", json.dumps(fields["description"]))
+        text = json.loads(slack.data)["text"]
+        self.assertTrue(text.startswith("New support ticket KAN-7 (Paying or checkout)"))
+        for private in ("ana@example.com", "Ana"):
+            self.assertNotIn(private, json.dumps(fields) + text)    # contact details stay in CartNow
+
+    def test_retries_without_labels_when_the_project_has_no_labels_field(self):
+        refused = urllib.error.HTTPError("u", 400, "Bad Request", {},
+                                         io.BytesIO(b'{"errors": {"labels": "Field cannot be set."}}'))
+        self.jira_answers = [refused, FakeReply(b'{"key": "KAN-8"}')]
+        self.assertIn(b"KAN-8", self.send().data)
+        self.assertNotIn("labels", json.loads(self.calls[1].data)["fields"])
+
+    def test_jira_down_still_gives_the_customer_a_ticket(self):
+        self.jira_answers = [urllib.error.URLError("no route")]
+        page = self.send()
+        self.assertIn(b"SUP-", page.data)
+        self.assertIn("New support ticket SUP-", json.loads(self.calls[-1].data)["text"])
 
 
 if __name__ == "__main__":

@@ -6,11 +6,13 @@ Then open http://127.0.0.1:5001
 """
 from __future__ import annotations
 
+import base64
 import json
 import os
 import secrets
 import threading
 import time
+import urllib.error
 import urllib.request
 from datetime import datetime
 
@@ -41,7 +43,12 @@ PRODUCTS = {
 DISCOUNTS = {"WELCOME10": 10}
 
 ORDERS: dict[str, dict] = {}       # in memory: fine for a demo shop
-SUPPORT_MESSAGES: list[dict] = []  # later: each message becomes a Jira ticket
+SUPPORT_MESSAGES: list[dict] = []  # every help request; each also becomes a Jira ticket when Jira is set up
+
+# What a customer can pick on the Help form. Only "checkout" is a service ThreadLine knows,
+# so only that topic gets a service label on the Jira ticket.
+SUPPORT_TOPICS = {"checkout": "Paying or checkout", "order": "An order I placed", "other": "Something else"}
+TOPIC_SERVICE = {"checkout": "checkout"}
 
 
 def money(cents: int) -> str:
@@ -133,15 +140,85 @@ def order(order_id):
     return render_template("order.html", order=ORDERS[order_id])
 
 
+def jira_description(lines: list[str]) -> dict:
+    """Jira Cloud's REST API v3 wants rich text as a document tree (Atlassian Document Format)."""
+    return {"type": "doc", "version": 1,
+            "content": [{"type": "paragraph", "content": [{"type": "text", "text": line}]} for line in lines if line]}
+
+
+def create_jira_ticket(sent: dict) -> str | None:
+    """Open a ticket in Jira for one help request and return its key (e.g. KAN-7), or None.
+
+    Needs JIRA_BASE_URL, JIRA_EMAIL and JIRA_API_TOKEN (an Atlassian API token) on the server.
+    The customer's email stays in CartNow: the ticket carries the CartNow reference instead,
+    so the address never reaches Jira, ThreadLine or Gemini.
+    """
+    base = os.getenv("JIRA_BASE_URL", "").rstrip("/")
+    email, token = os.getenv("JIRA_EMAIL", ""), os.getenv("JIRA_API_TOKEN", "")
+    if not (base and email and token):
+        return None
+    labels = ["cartnow-support"] + ([TOPIC_SERVICE[sent["topic"]]] if sent["topic"] in TOPIC_SERVICE else [])
+    fields = {"project": {"key": os.getenv("JIRA_PROJECT_KEY", "KAN")},
+              "issuetype": {"name": os.getenv("JIRA_ISSUE_TYPE", "Task")},
+              "summary": f"{SUPPORT_TOPICS[sent['topic']]}: {sent['message'].splitlines()[0][:100]}",
+              "description": jira_description([
+                  f"Customer message: {sent['message']}",
+                  f"Order: {sent['order_id']}" if sent["order_id"] else "",
+                  f"Error reference shown to the customer: {sent['reference']}" if sent["reference"] else "",
+                  f"Sent from the CartNow Help page as {sent['ticket']}. Contact details are kept in CartNow."]),
+              "labels": labels}
+    auth = base64.b64encode(f"{email}:{token}".encode()).decode()
+    for attempt in (fields, {k: v for k, v in fields.items() if k != "labels"}):
+        req = urllib.request.Request(f"{base}/rest/api/3/issue", data=json.dumps({"fields": attempt}).encode(),
+                                     headers={"Authorization": f"Basic {auth}", "Content-Type": "application/json",
+                                              "Accept": "application/json"}, method="POST")
+        try:
+            with urllib.request.urlopen(req, timeout=10) as reply:
+                return json.load(reply)["key"]
+        except urllib.error.HTTPError as refused:
+            detail = refused.read().decode(errors="replace")[:300]
+            app.logger.warning("Jira refused ticket %s (%s): %s", sent["ticket"], refused.code, detail)
+            if refused.code == 400 and "labels" in detail and "labels" in attempt:
+                continue      # some project screens have no Labels field: try once more without it
+            return None
+        except (urllib.error.URLError, TimeoutError, ValueError, KeyError) as failure:
+            app.logger.warning("Could not reach Jira for %s: %s", sent["ticket"], failure)
+            return None
+    return None
+
+
+def post_support_to_slack(text: str) -> None:
+    """Tell #incidents through the CartNow Support app's incoming webhook. Runs in the background."""
+    url = os.getenv("SUPPORT_SLACK_WEBHOOK_URL", "")
+    if not url:
+        return
+    req = urllib.request.Request(url, data=json.dumps({"text": text}).encode(),
+                                 headers={"Content-Type": "application/json"}, method="POST")
+    try:
+        urllib.request.urlopen(req, timeout=10).close()
+    except (urllib.error.URLError, TimeoutError) as failure:
+        app.logger.warning("Could not post the help request to Slack: %s", failure)
+
+
 @app.route("/support", methods=["GET", "POST"])
 def support():
     sent = None
     if request.method == "POST":
-        sent = {"ticket": f"SUP-{len(SUPPORT_MESSAGES) + 1:03}", "name": request.form.get("name", ""),
-                "email": request.form.get("email", ""), "order_id": request.form.get("order_id", ""),
-                "message": request.form.get("message", "")}
+        topic = request.form.get("topic", "other")
+        sent = {"ticket": f"SUP-{len(SUPPORT_MESSAGES) + 1:03}", "name": request.form.get("name", "").strip(),
+                "email": request.form.get("email", "").strip(), "order_id": request.form.get("order_id", "").strip(),
+                "topic": topic if topic in SUPPORT_TOPICS else "other",
+                "reference": request.form.get("reference", "").strip()[:40],
+                "message": request.form.get("message", "").strip()[:1000]}
+        sent["jira"] = create_jira_ticket(sent)
         SUPPORT_MESSAGES.append(sent)
-    return render_template("support.html", sent=sent)
+        shown = sent["jira"] or sent["ticket"]
+        excerpt = sent["message"].replace("\n", " ")[:300]
+        slack = f"New support ticket {shown} ({SUPPORT_TOPICS[sent['topic']]}) from a CartNow customer: {excerpt.rstrip('.')}."
+        if sent["order_id"]:
+            slack += f" Order {sent['order_id']}."
+        threading.Thread(target=post_support_to_slack, args=(slack,), daemon=True).start()
+    return render_template("support.html", sent=sent, topics=SUPPORT_TOPICS)
 
 
 @app.get("/health")

@@ -6,5 +6,6 @@
   <p class="muted">Our team has been notified. Please try again in a few minutes.</p>
   <p class="small muted">Reference: {{ signal_id }}</p>
   <a class="btn" href="{{ url_for('shop') }}">Back to the shop</a>
+  <a class="btn btn-ghost" href="{{ url_for('support', topic='checkout', ref=signal_id) }}">Report this to support</a>
 </div>
 {% endblock %}
