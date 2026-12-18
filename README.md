@@ -17,7 +17,7 @@ export THREADLINE_URL=http://127.0.0.1:8000
 When a customer sends the Help form (or clicks **Report this to support** on the error page), CartNow
 opens a Jira ticket and posts a short note in Slack #incidents. Both reach ThreadLine as signals.
 Set these on the server (Render: cartnow service, Environment). Without them the form still works
-and gives a local reference such as SUP-1214-7F3A (date plus 4 random characters).
+and gives a local number such as SUP-001.
 
 | Variable | Example | What it is |
 |---|---|---|
